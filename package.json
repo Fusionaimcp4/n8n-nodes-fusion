@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-fusion",
-  "version": "0.6.29",
+  "version": "0.7.0-dev.1",
   "description": "n8n community node for Fusion AI (NeuroSwitch multi-provider orchestration)",
   "keywords": [
     "n8n-community-node",
@@ -37,7 +37,7 @@
     "lint": "eslint .",
     "lintfix": "eslint . --fix",
     "prepublishOnly": "npm run build && npm run lint",
-    "test": "jest",
+    "test": "node --test tests/node.test.js",
     "audit": "npm audit --audit-level=moderate"
   },
   "files": [
@@ -57,13 +57,14 @@
     ]
   },
   "dependencies": {
-    "@langchain/core": "^0.2.0",
-    "langchain": "^0.2.0",
+    "@langchain/core": "0.3.68",
+    "@langchain/openai": "0.6.16",
     "node-fetch": "^2.7.0"
   },
   "devDependencies": {
     "@types/jest": "29.5.5",
     "@types/node": "18.16.16",
+    "@types/node-fetch": "^2.6.13",
     "@typescript-eslint/eslint-plugin": "6.7.0",
     "@typescript-eslint/parser": "6.7.0",
     "eslint": "^8.49.0",
@@ -76,18 +77,8 @@
     "typescript": "5.2.2"
   },
   "peerDependencies": {
-    "@langchain/core": "^0.2.0",
-    "langchain": "^0.2.0",
     "n8n-core": "*",
     "n8n-workflow": "*"
-  },
-  "peerDependenciesMeta": {
-    "@langchain/core": {
-      "optional": true
-    },
-    "langchain": {
-      "optional": true
-    }
   },
   "publishConfig": {
     "access": "public",

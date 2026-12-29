@@ -28,6 +28,10 @@ export declare class FusionChatModel implements INodeType {
     description: INodeTypeDescription;
     methods: {
         loadOptions: {
+            getEngineModels(this: ILoadOptionsFunctions): Promise<{
+                name: string;
+                value: string;
+            }[]>;
             getModels(this: ILoadOptionsFunctions): Promise<{
                 name: string;
                 value: string;
@@ -35,6 +39,8 @@ export declare class FusionChatModel implements INodeType {
         };
     };
     supplyData(this: any, itemIndex: number): Promise<{
+        response: import("@langchain/openai").ChatOpenAI<import("@langchain/openai").ChatOpenAICallOptions>;
+    } | {
         response: FusionLangChainChat;
     }>;
 }

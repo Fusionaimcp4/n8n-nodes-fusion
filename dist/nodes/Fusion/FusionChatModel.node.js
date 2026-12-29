@@ -8,7 +8,9 @@ const n8n_workflow_1 = require("n8n-workflow");
 const chat_models_1 = require("@langchain/core/language_models/chat_models");
 const messages_1 = require("@langchain/core/messages");
 const node_fetch_1 = __importDefault(require("node-fetch"));
-// Fusion LangChain chat model with tool-calling surface restored
+const engineModel_1 = require("./engineModel");
+const legacyToolCalls_1 = require("./legacyToolCalls");
+// Node version 1: the old Fusion address. Kept as it was for agents that are not moved yet.
 class FusionLangChainChat extends chat_models_1.BaseChatModel {
     get _supportsToolCalling() { return true; }
     get supportsToolChoice() { return true; }
@@ -136,13 +138,9 @@ class FusionLangChainChat extends chat_models_1.BaseChatModel {
             throw new Error(`Fusion API error: ${res.status} ${res.statusText} - ${errorText}`);
         }
         const data = await res.json();
-        console.log('[FusionChatModel] Raw response from Fusion backend:', JSON.stringify(data, null, 2));
         const text = data?.response?.text ?? '';
         const rawToolCalls = data?.response?.tool_calls ?? [];
-        console.log('[FusionChatModel] Raw tool calls from Fusion:', JSON.stringify(rawToolCalls, null, 2));
-        // Fusion backend already sends the correct LangChain format
-        const convertedToolCalls = rawToolCalls;
-        console.log('[FusionChatModel] Tool calls for LangChain:', JSON.stringify(convertedToolCalls, null, 2));
+        const convertedToolCalls = (0, legacyToolCalls_1.normalizeToolCalls)(rawToolCalls);
         const message = new messages_1.AIMessage({
             content: text,
             additional_kwargs: {},
@@ -183,7 +181,9 @@ class FusionChatModel {
             name: 'fusionChatModel',
             icon: 'file:fusion.svg',
             group: ['transform'],
-            version: 1,
+            version: [1, 2],
+            // Until every Fusion server has the model engine, a newly added node uses the old address
+            defaultVersion: 1,
             subtitle: 'Language Model',
             description: 'Chat model for Fusion AI (supports tools)',
             defaults: { name: 'Fusion Chat Model' },
@@ -201,6 +201,19 @@ class FusionChatModel {
                     },
                     default: 'neuroswitch',
                     description: 'Select which model/provider to use',
+                    displayOptions: { show: { '@version': [1] } },
+                },
+                {
+                    displayName: 'Model',
+                    name: 'model',
+                    type: 'options',
+                    typeOptions: {
+                        loadOptionsMethod: 'getEngineModels',
+                    },
+                    required: true,
+                    default: '',
+                    description: 'The model that answers. Fusion calls it directly.',
+                    displayOptions: { show: { '@version': [2] } },
                 },
                 {
                     displayName: 'Options',
@@ -211,11 +224,33 @@ class FusionChatModel {
                         { displayName: 'Temperature', name: 'temperature', type: 'number', default: 0.3 },
                         { displayName: 'Max Tokens', name: 'maxTokens', type: 'number', default: 1024 },
                     ],
+                    displayOptions: { show: { '@version': [1] } },
+                },
+                {
+                    displayName: 'Options',
+                    name: 'options',
+                    type: 'collection',
+                    placeholder: 'Add Option',
+                    default: {},
+                    description: 'Without options, Fusion uses the tested settings of each model',
+                    options: [
+                        { displayName: 'Maximum Number of Tokens', name: 'maxTokens', type: 'number', default: 8000, typeOptions: { minValue: 1 }, description: 'Longest answer, in tokens' },
+                        { displayName: 'Sampling Temperature', name: 'temperature', type: 'number', default: 0.7, typeOptions: { minValue: 0, maxValue: 2, numberPrecision: 1 }, description: 'Lower gives steadier answers. Newer models do not accept it, and Fusion then leaves it out.' },
+                        { displayName: 'Timeout', name: 'timeout', type: 'number', default: 120000, description: 'How long to wait for an answer, in milliseconds' },
+                    ],
+                    displayOptions: { show: { '@version': [2] } },
                 },
             ],
         };
         this.methods = {
             loadOptions: {
+                async getEngineModels() {
+                    const { baseUrl, apiKey } = await this.getCredentials('fusionApi');
+                    const response = await this.helpers.httpRequest({ method: 'GET', url: `${baseUrl}/api/models`, headers: { Authorization: `ApiKey ${apiKey}` } });
+                    return (response.data ?? response)
+                        .filter((model) => model.is_active)
+                        .map((model) => ({ name: `${model.provider}: ${model.name}`, value: `${model.provider}:${model.id_string}` }));
+                },
                 async getModels() {
                     try {
                         const credentials = await this.getCredentials('fusionApi');
@@ -259,6 +294,9 @@ class FusionChatModel {
         const apiKey = credentials.apiKey;
         const model = this.getNodeParameter('model', itemIndex);
         const options = this.getNodeParameter('options', itemIndex, {});
+        if (this.getNode().typeVersion >= 2) {
+            return { response: (0, engineModel_1.createEngineModel)({ baseUrl, apiKey, model, options, workflowId: this.getWorkflow().id }) };
+        }
         const fusionModel = new FusionLangChainChat({
             model,
             options: {
