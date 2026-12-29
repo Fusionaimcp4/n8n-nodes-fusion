@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0-dev.1] - 2026-12-29
+
+### Added
+- **Fusion Chat Model, version 2**: sends real messages, roles and full tool definitions to Fusion's new address (`/v1`). Fusion calls the model directly.
+
+### Changed
+- Version 1 stays the default: existing agents and newly added nodes keep the old address and format.
+- Conversations are no longer written to the n8n server log.
+
+### Notes
+- Version 2 needs a Fusion server with the model engine switched on for the account.
+- When the model cannot answer, version 2 reports an error instead of sending the error text as a reply. Give the workflow a fallback reply.
+
 ## [0.3.2] - 2025-01-14
 
 ### Fixed
